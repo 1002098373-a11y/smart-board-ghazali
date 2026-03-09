@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>اللوح الذكي التفاعلي – مدرسة الغزالي الابتدائية</title>
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+    
+    <!-- CSS Libraries -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Cairo', 'sans-serif'] },
+                    colors: {
+                        primary: '#bfdbfe',
+                        secondary: '#d1fae5',
+                        dark: '#1e293b',
+                        accent: '#3b82f6'
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body { font-family: 'Cairo', sans-serif; overflow: hidden; user-select: none; }
+        
+        /* Scrollbar styling */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* Dropdowns */
+        .dropdown { position: relative; display: inline-block; }
+        .dropdown-content {
+            display: none; position: absolute; background-color: white; 
+            min-width: 180px; box-shadow: 0px 8px 16px 0px rgba(0,0,0,0.2); 
+            z-index: 100; border-radius: 0.5rem; top: 100%; right: 0;
+            max-height: 400px; overflow-y: auto;
+        }
+        .dropdown:hover .dropdown-content { display: block; }
+        .dropdown-content button {
+            color: black; padding: 10px 16px; text-decoration: none; 
+            display: flex; align-items: center; gap: 8px; width: 100%; text-align: right; border-bottom: 1px solid #f1f5f9;
+        }
+        .dropdown-content button:hover { background-color: #f1f5f9; color: #3b82f6; }
+
+        /* Tool Buttons */
+        .tool-btn {
+            width: 40px; height: 40px; border-radius: 0.375rem; 
+            display: flex; justify-content: center; align-items: center;
+            transition: all 0.2s; color: #334155;
+        }
+        .tool-btn:hover { background-color: #bfdbfe; color: #1e40af; transform: scale(1.05); }
+        .tool-btn.active { background-color: #3b82f6; color: white; box-shadow: inset 0 2px 4px rgba(0,0,0,0.1); }
+
+        /* Canvas Container */
+        .canvas-container { position: relative; width: 100%; height: 100%; }
+        
+        /* Laser Pointer Effect */
+        #laser-pointer {
+            position: absolute; width: 15px; height: 15px; background: red;
+            border-radius: 50%; pointer-events: none; z-index: 9999;
+            box-shadow: 0 0 10px red, 0 0 20px red; display: none; transform: translate(-50%, -50%);
+        }
+
+        /* Floating Widgets */
+        .floating-widget {
+            position: absolute; background: white; border-radius: 0.5rem;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1); z-index: 50; display: none;
+            border: 1px solid #e2e8f0;
+        }
+        .widget-header {
+            background: #bfdbfe; padding: 8px; border-radius: 0.5rem 0.5rem 0 0;
+            display: flex; justify-content: space-between; align-items: center;
+            cursor: move; font-weight: bold;
+        }
+
+        /* Toasts */
+        #toast-container { position: fixed; bottom: 20px; left: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 10px; }
+        .toast { background: #1e293b; color: white; padding: 12px 20px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); animation: slideIn 0.3s ease-out; display: flex; align-items: center; gap: 10px; }
+        @keyframes slideIn { from { transform: translateX(-100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        
+        .hidden-input { display: none; }
+    </style>
+</head>
+<body class="flex flex-col h-screen bg-gray-50 text-gray-800">
+
+    <div id="toast-container"></div>
+    <div id="laser-pointer"></div>
+
+    <!-- Header -->
+    <header class="bg-dark text-white p-3 flex justify-between items-center shadow-lg z-50">
+        <div class="flex items-center gap-4">
+            <i class="fa-solid fa-graduation-cap text-3xl text-secondary"></i>
+            <div>
+                <h1 class="text-xl font-bold tracking-wide">اللوح الذكي التفاعلي – مدرسة الغزالي الابتدائية – طمرة</h1>
+                <p class="text-sm text-gray-300">مركزة الحوسبة: كوثر حولي</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-3">
+            <button onclick="toggleWidget('aiAssistantWidget')" class="bg-indigo-600 hover:bg-indigo-500 px-4 py-2 border border-indigo-400 rounded-lg text-sm flex items-center gap-2 transition">
+                <i class="fa-solid fa-wand-magic-sparkles"></i> المساعد الذكي
+            </button>
+            <button onclick="toggleFullScreen()" class="tool-btn text-white hover:text-dark hover:bg-white">
+                <i class="fa-solid fa-expand"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Top Toolbar -->
+    <div class="bg-primary p-2 flex flex-wrap items-center justify-between shadow-md z-40 border-b border-blue-200">
+        <div class="flex items-center gap-2">
+            <!-- Colors -->
+            <div class="dropdown">
+                <button class="tool-btn bg-white" title="الألوان"><i class="fa-solid fa-palette text-blue-500"></i></button>
+                <div class="dropdown-content">
+                    <div class="grid grid-cols-4 gap-2 p-2 w-48">
+                        <button class="w-8 h-8 rounded-full bg-black border" onclick="setColor('#000000')"></button>
+                        <button class="w-8 h-8 rounded-full bg-red-600 border" onclick="setColor('#dc2626')"></button>
+                        <button class="w-8 h-8 rounded-full bg-blue-600 border" onclick="setColor('#2563eb')"></button>
+                        <button class="w-8 h-8 rounded-full bg-green-600 border" onclick="setColor('#16a34a')"></button>
+                        <div class="relative w-8 h-8 rounded-full overflow-hidden border">
+                            <input type="color" id="customColor" class="absolute -top-2 -left-2 w-16 h-16 cursor-pointer" onchange="setColor(this.value)">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Backgrounds -->
+            <div class="dropdown">
+                <button class="tool-btn bg-white" title="خلفية اللوح"><i class="fa-solid fa-border-all text-blue-500"></i></button>
+                <div class="dropdown-content">
+                    <button onclick="setBackground('white')"><i class="fa-solid fa-square text-gray-200"></i> بيضاء</button>
+                    <button onclick="setBackground('grid')"><i class="fa-solid fa-border-none"></i> مربعات</button>
+                    <button onclick="setBackground('lines')"><i class="fa-solid fa-align-justify"></i> أسطر</button>
+                </div>
+            </div>
+
+            <!-- Shapes -->
+            <div class="dropdown">
+                <button class="tool-btn bg-white" title="الأشكال"><i class="fa-solid fa-shapes text-blue-500"></i></button>
+                <div class="dropdown-content">
+                    <button onclick="addShape('rect')"><i class="fa-regular fa-square"></i> مربع</button>
+                    <button onclick="addShape('circle')"><i class="fa-regular fa-circle"></i> دائرة</button>
+                    <button onclick="addShape('triangle')"><i class="fa-solid fa-play -rotate-90"></i> مثلث</button>
+                </div>
+            </div>
+
+            <div class="w-px h-8 bg-blue-300 mx-1"></div>
+
+            <!-- Undo/Redo/Delete -->
+            <button class="tool-btn bg-white" onclick="undo()" title="تراجع"><i class="fa-solid fa-rotate-right"></i></button>
+            <button class="tool-btn bg-white" onclick="redo()" title="إعادة"><i class="fa-solid fa-rotate-left"></i></button>
+            <button class="tool-btn bg-white text-red-500" onclick="deleteObj()" title="حذف"><i class="fa-solid fa-trash"></i></button>
+            
+            <div class="w-px h-8 bg-blue-300 mx-1"></div>
+
+            <!-- Timer Mini Display -->
+            <button class="tool-btn bg-white ml-2 text-indigo-600 font-bold w-auto px-3" onclick="toggleWidget('timerWidget')">
+                <i class="fa-regular fa-clock mr-1"></i> <span id="timerDisplayMini">00:00</span>
+            </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <!-- Student Tools -->
+            <div class="dropdown">
+                <button class="bg-secondary border border-green-400 px-3 py-1 rounded-md text-sm font-semibold flex items-center gap-2 hover:bg-green-200">
+                    <i class="fa-solid fa-users text-green-700"></i> أدوات الطلاب
+                </button>
+                <div class="dropdown-content">
+                    <button onclick="toggleWidget('wheelWidget')"><i class="fa-solid fa-dharmachakra"></i> عجلة الأسماء</button>
+                    <button onclick="generateQuestion()"><i class="fa-solid fa-circle-question"></i> سؤال عشوائي</button>
+                    <button onclick="playSound('cheer')"><i class="fa-solid fa-hands-clapping"></i> تشجيع</button>
+                </div>
+            </div>
+
+            <!-- Uploads -->
+            <div class="dropdown">
+                <button class="bg-white border border-blue-300 px-3 py-1 rounded-md text-sm font-semibold flex items-center gap-2">
+                    <i class="fa-solid fa-upload text-blue-500"></i> رفع ملفات
+                </button>
+                <div class="dropdown-content">
+                    <button onclick="document.getElementById('imageUpload').click()"><i class="fa-solid fa-image"></i> إدراج صورة</button>
+                    <input type="file" id="imageUpload" class="hidden-input" accept="image/*" onchange="handleImageUpload(event)">
+                    <button onclick="toggleWidget('youtubeWidget')"><i class="fa-brands fa-youtube"></i> فيديو YouTube</button>
+                </div>
+            </div>
+
+            <!-- Save -->
+            <button onclick="saveAsImage()" class="bg-accent text-white px-3 py-1 rounded-md text-sm font-semibold flex items-center gap-2">
+                <i class="fa-solid fa-floppy-disk"></i> حفظ كصورة
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Content Area -->
+    <div class="flex flex-1 relative overflow-hidden">
+        <!-- Sidebar Tools -->
+        <div class="bg-primary w-16 flex flex-col items-center py-4 gap-3 shadow-md z-30">
+            <button class="tool-btn active" id="btn-select" onclick="setTool('select')" title="تحديد"><i class="fa-solid fa-arrow-pointer"></i></button>
+            <button class="tool-btn" id="btn-pen" onclick="setTool('pen')" title="قلم"><i class="fa-solid fa-pen"></i></button>
+            <button class="tool-btn" id="btn-marker" onclick="setTool('marker')" title="تظليل"><i class="fa-solid fa-highlighter"></i></button>
+            <button class="tool-btn" id="btn-laser" onclick="setTool('laser')" title="ليزر"><i class="fa-solid fa-wand-magic"></i></button>
+            <button class="tool-btn" id="btn-eraser" onclick="setTool('eraser')" title="ممحاة"><i class="fa-solid fa-eraser"></i></button>
+            
+            <div class="w-8 h-px bg-blue-300 my-1"></div>
+            
+            <button class="tool-btn" onclick="addText()" title="نص"><i class="fa-solid fa-font"></i></button>
+            
+            <div class="mt-auto flex flex-col gap-2 w-full px-2">
+                <input type="range" id="lineWidth" min="1" max="30" value="5" class="w-full" onchange="updateLineWidth(this.value)">
+            </div>
+        </div>
+
+        <!-- Canvas -->
+        <div class="flex-1 relative bg-white" id="canvas-wrapper">
+            <canvas id="mainCanvas"></canvas>
+            <div id="startup-hint" class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-gray-300 text-2xl font-bold pointer-events-none opacity-50 flex flex-col items-center">
+                <i class="fa-solid fa-chalkboard mb-4 text-6xl"></i>
+                ابدأ الرسم أو أضف محتوى
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer / Page Control -->
+    <div class="bg-primary p-2 flex justify-between items-center z-40 border-t border-blue-200">
+        <div class="flex items-center gap-3">
+            <button onclick="prevPage()" class="tool-btn bg-white"><i class="fa-solid fa-chevron-right"></i></button>
+            <span class="font-bold">صفحة <span id="currentPageNum">1</span> / <span id="totalPagesNum">1</span></span>
+            <button onclick="nextPage()" class="tool-btn bg-white"><i class="fa-solid fa-chevron-left"></i></button>
+        </div>
+        <div class="flex items-center gap-2">
+            <button onclick="addPage()" class="bg-white px-3 py-1 rounded-md text-sm font-bold border"><i class="fa-solid fa-plus"></i> صفحة جديدة</button>
+            <button onclick="clearCanvas()" class="bg-white px-3 py-1 rounded-md text-sm font-bold text-red-600 border"><i class="fa-solid fa-broom"></i> مسح</button>
+        </div>
+    </div>
+
+    <!-- Floating Widgets -->
+    <div id="timerWidget" class="floating-widget w-48 top-20 left-20">
+        <div class="widget-header"><span>المؤقت</span><button onclick="toggleWidget('timerWidget')">×</button></div>
+        <div class="p-4 text-center">
+            <div id="timerDisplay" class="text-4xl font-bold mb-3">00:00</div>
+            <div class="flex justify-center gap-2">
+                <button onclick="startTimer()" class="bg-green-500 text-white p-2 rounded-full"><i class="fa-solid fa-play"></i></button>
+                <button onclick="stopTimer()" class="bg-yellow-500 text-white p-2 rounded-full"><i class="fa-solid fa-pause"></i></button>
+                <button onclick="resetTimer()" class="bg-red-500 text-white p-2 rounded-full"><i class="fa-solid fa-stop"></i></button>
+            </div>
+            <input type="number" id="timerMinutes" min="1" value="5" class="mt-2 w-16 border rounded text-center"> دقيقة
+        </div>
+    </div>
+
+    <div id="wheelWidget" class="floating-widget w-64 top-20 right-20">
+        <div class="widget-header bg-secondary"><span>عجلة الأسماء</span><button onclick="toggleWidget('wheelWidget')">×</button></div>
+        <div class="p-4 text-center">
+            <div id="selectedStudent" class="text-xl font-bold p-4 bg-gray-100 rounded mb-3">اضغط للسحب</div>
+            <button onclick="spinWheel()" class="bg-accent text-white w-full py-2 rounded">اختيار طالب</button>
+            <textarea id="studentsList" class="w-full mt-2 h-20 text-sm p-1 border" placeholder="أسماء الطلاب هنا...">أحمد&#10;محمد&#10;سارة&#10;ليان</textarea>
+        </div>
+    </div>
+
+    <div id="youtubeWidget" class="floating-widget w-80 top-40 left-1/4">
+        <div class="widget-header bg-red-100"><span>YouTube</span><button onclick="toggleWidget('youtubeWidget')">×</button></div>
+        <div class="p-2">
+            <div class="flex gap-1 mb-2">
+                <input type="text" id="ytLink" placeholder="رابط الفيديو..." class="flex-1 text-xs border p-1">
+                <button onclick="loadYouTube()" class="bg-red-600 text-white px-2 py-1 text-xs rounded">إدراج</button>
+            </div>
+            <div id="ytContainer" class="h-40 bg-gray-200 flex items-center justify-center text-xs">الفيديو سيظهر هنا</div>
+        </div>
+    </div>
+
+    <div id="aiAssistantWidget" class="floating-widget w-72 top-1/4 left-1/3">
+        <div class="widget-header bg-indigo-100"><span>المساعد الذكي</span><button onclick="toggleWidget('aiAssistantWidget')">×</button></div>
+        <div class="p-4 space-y-2">
+            <button onclick="simulateAI('shapes')" class="w-full text-right p-2 text-sm border rounded hover:bg-indigo-50">تنسيق الأشكال</button>
+            <button onclick="simulateAI('activity')" class="w-full text-right p-2 text-sm border rounded hover:bg-indigo-50">اقتراح نشاط سريع</button>
+            <div id="aiResponse" class="text-xs p-2 bg-gray-50 rounded hidden border-r-4 border-indigo-400"></div>
+        </div>
+    </div>
+
+    <!-- Libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <script>
+        let canvas, currentTool = 'select', strokeColor = '#000000', strokeWidth = 5;
+        let pages = [], currentPageIndex = 0, history = [], historyStep = -1, isHistoryAction = false;
+
+        window.onload = function() {
+            initCanvas();
+            setupDraggable();
+        };
+
+        function initCanvas() {
+            const wrapper = document.getElementById('canvas-wrapper');
+            canvas = new fabric.Canvas('mainCanvas', {
+                width: wrapper.clientWidth,
+                height: wrapper.clientHeight,
+                backgroundColor: '#ffffff'
+            });
+
+            window.addEventListener('resize', () => {
+                canvas.setWidth(wrapper.clientWidth);
+                canvas.setHeight(wrapper.clientHeight);
+                canvas.renderAll();
+            });
+
+            canvas.on('object:added', saveHistory);
+            canvas.on('path:created', saveHistory);
+            
+            saveCurrentPage();
+            saveHistory();
+        }
+
+        function setTool(tool) {
+            currentTool = tool;
+            document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(`btn-${tool}`).classList.add('active');
+            
+            canvas.isDrawingMode = (tool === 'pen' || tool === 'marker' || tool === 'eraser');
+            document.getElementById('laser-pointer').style.display = (tool === 'laser' ? 'block' : 'none');
+            canvas.defaultCursor = (tool === 'laser' ? 'none' : 'default');
+
+            if (canvas.isDrawingMode) {
+                canvas.freeDrawingBrush = new fabric.PencilBrush(canvas);
+                canvas.freeDrawingBrush.width = parseInt(strokeWidth);
+                if (tool === 'eraser') canvas.freeDrawingBrush.color = '#ffffff';
+                else if (tool === 'marker') {
+                    canvas.freeDrawingBrush.color = strokeColor + '44'; // transparency
+                    canvas.freeDrawingBrush.width = strokeWidth * 3;
+                } else canvas.freeDrawingBrush.color = strokeColor;
+            }
+        }
+
+        window.addEventListener('mousemove', (e) => {
+            if (currentTool === 'laser') {
+                const lp = document.getElementById('laser-pointer');
+                lp.style.left = e.clientX + 'px';
+                lp.style.top = e.clientY + 'px';
+            }
+        });
+
+        function setColor(c) {
+            strokeColor = c;
+            if (canvas.isDrawingMode && currentTool !== 'eraser') canvas.freeDrawingBrush.color = c;
+            const active = canvas.getActiveObject();
+            if (active) {
+                if (active.type === 'i-text') active.set('fill', c);
+                else active.set('stroke', c);
+                canvas.renderAll();
+            }
+        }
+
+        function updateLineWidth(v) { strokeWidth = v; if (canvas.isDrawingMode) canvas.freeDrawingBrush.width = parseInt(v); }
+
+        function addShape(type) {
+            setTool('select');
+            let shape;
+            const props = { left: 100, top: 100, fill: 'transparent', stroke: strokeColor, strokeWidth: 3 };
+            if (type === 'rect') shape = new fabric.Rect({ ...props, width: 100, height: 100 });
+            else if (type === 'circle') shape = new fabric.Circle({ ...props, radius: 50 });
+            else if (type === 'triangle') shape = new fabric.Triangle({ ...props, width: 100, height: 100 });
+            canvas.add(shape);
+            canvas.setActiveObject(shape);
+        }
+
+        function addText() {
+            setTool('select');
+            const t = new fabric.IText('اكتب هنا...', { left: 150, top: 150, fontFamily: 'Cairo', fill: strokeColor });
+            canvas.add(t);
+            canvas.setActiveObject(t);
+        }
+
+        function deleteObj() {
+            canvas.getActiveObjects().forEach(o => canvas.remove(o));
+            canvas.discardActiveObject().renderAll();
+        }
+
+        function clearCanvas() { canvas.clear(); canvas.backgroundColor = '#ffffff'; canvas.renderAll(); saveHistory(); }
+
+        function setBackground(type) {
+            if (type === 'white') canvas.backgroundColor = '#ffffff';
+            else {
+                const p = document.createElement('canvas');
+                p.width = 40; p.height = 40;
+                const ctx = p.getContext('2d');
+                ctx.strokeStyle = '#e2e8f0';
+                if (type === 'grid') ctx.strokeRect(0, 0, 40, 40);
+                else { ctx.beginPath(); ctx.moveTo(0, 39); ctx.lineTo(40, 39); ctx.stroke(); }
+                canvas.backgroundColor = new fabric.Pattern({ source: p, repeat: 'repeat' });
+            }
+            canvas.renderAll();
+        }
+
+        // History Management
+        function saveHistory() {
+            if (isHistoryAction) return;
+            history.push(canvas.toJSON());
+            historyStep = history.length - 1;
+        }
+
+        function undo() {
+            if (historyStep > 0) {
+                isHistoryAction = true;
+                historyStep--;
+                canvas.loadFromJSON(history[historyStep], () => { canvas.renderAll(); isHistoryAction = false; });
+            }
+        }
+
+        function redo() {
+            if (historyStep < history.length - 1) {
+                isHistoryAction = true;
+                historyStep++;
+                canvas.loadFromJSON(history[historyStep], () => { canvas.renderAll(); isHistoryAction = false; });
+            }
+        }
+
+        // Pages
+        function saveCurrentPage() { pages[currentPageIndex] = canvas.toJSON(); }
+        function updatePageUI() {
+            document.getElementById('currentPageNum').innerText = currentPageIndex + 1;
+            document.getElementById('totalPagesNum').innerText = pages.length;
+        }
+        function addPage() {
+            saveCurrentPage();
+            canvas.clear();
+            canvas.backgroundColor = '#ffffff';
+            pages.push(canvas.toJSON());
+            currentPageIndex = pages.length - 1;
+            updatePageUI();
+        }
+        function prevPage() { if (currentPageIndex > 0) { saveCurrentPage(); currentPageIndex--; loadPage(); } }
+        function nextPage() { if (currentPageIndex < pages.length - 1) { saveCurrentPage(); currentPageIndex++; loadPage(); } }
+        function loadPage() {
+            canvas.loadFromJSON(pages[currentPageIndex], () => { canvas.renderAll(); updatePageUI(); });
+        }
+
+        // Widgets
+        function toggleWidget(id) {
+            const w = document.getElementById(id);
+            w.style.display = (w.style.display === 'block' ? 'none' : 'block');
+        }
+
+        function setupDraggable() {
+            document.querySelectorAll('.floating-widget').forEach(w => {
+                const h = w.querySelector('.widget-header');
+                let x = 0, y = 0, isDragging = false;
+                h.onmousedown = (e) => { isDragging = true; x = e.clientX - w.offsetLeft; y = e.clientY - w.offsetTop; };
+                window.onmousemove = (e) => { if (isDragging) { w.style.left = (e.clientX - x) + 'px'; w.style.top = (e.clientY - y) + 'px'; } };
+                window.onmouseup = () => isDragging = false;
+            });
+        }
+
+        // Timer
+        let tInterval, tLeft = 0;
+        function updateTDisp() {
+            let m = Math.floor(tLeft/60), s = tLeft%60;
+            let str = `${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+            document.getElementById('timerDisplay').innerText = str;
+            document.getElementById('timerDisplayMini').innerText = str;
+        }
+        function startTimer() {
+            if (tInterval) return;
+            if (tLeft === 0) tLeft = document.getElementById('timerMinutes').value * 60;
+            tInterval = setInterval(() => {
+                if (tLeft > 0) { tLeft--; updateTDisp(); }
+                else { stopTimer(); showToast("انتهى الوقت!"); }
+            }, 1000);
+        }
+        function stopTimer() { clearInterval(tInterval); tInterval = null; }
+        function resetTimer() { stopTimer(); tLeft = 0; updateTDisp(); }
+
+        // Students Tools
+        function spinWheel() {
+            const names = document.getElementById('studentsList').value.split('\n').filter(n => n.trim());
+            if (!names.length) return;
+            let count = 0, interval = setInterval(() => {
+                document.getElementById('selectedStudent').innerText = names[Math.floor(Math.random()*names.length)];
+                if (++count > 20) {
+                    clearInterval(interval);
+                    confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+                }
+            }, 50);
+        }
+
+        function generateQuestion() {
+            const q = ["كم يساوي 9 × 8؟", "ما هي عاصمة فلسطين؟", "اذكر اسم كوكب يبدأ بحرف الميم.", "ما هو عكس كلمة 'سريع'؟"];
+            const txt = new fabric.IText("سؤال: " + q[Math.floor(Math.random()*q.length)], { left: 50, top: 50, fontSize: 30, fill: '#dc2626' });
+            canvas.add(txt).setActiveObject(txt);
+        }
+
+        function playSound(type) { if (type === 'cheer') showToast("👏 أحسنت!"); }
+
+        function handleImageUpload(e) {
+            const r = new FileReader();
+            r.onload = (f) => {
+                fabric.Image.fromURL(f.target.result, (img) => {
+                    img.scaleToWidth(200);
+                    canvas.add(img).setActiveObject(img);
+                });
+            };
+            r.readAsDataURL(e.target.files[0]);
+        }
+
+        function loadYouTube() {
+            const url = document.getElementById('ytLink').value;
+            const id = url.split('v=')[1] || url.split('/').pop();
+            document.getElementById('ytContainer').innerHTML = `<iframe width="100%" height="100%" src="https://www.youtube.com/embed/${id}" frameborder="0" allowfullscreen></iframe>`;
+        }
+
+        function saveAsImage() {
+            const link = document.createElement('a');
+            link.download = 'board.png';
+            link.href = canvas.toDataURL();
+            link.click();
+        }
+
+        function showToast(m) {
+            const c = document.getElementById('toast-container');
+            const t = document.createElement('div');
+            t.className = 'toast';
+            t.innerText = m;
+            c.appendChild(t);
+            setTimeout(() => t.remove(), 3000);
+        }
+
+        function simulateAI(mode) {
+            const r = document.getElementById('aiResponse');
+            r.classList.remove('hidden');
+            r.innerText = "جاري التفكير...";
+            setTimeout(() => {
+                r.innerText = (mode === 'shapes' ? "تم تحسين محاذاة العناصر على اللوح." : "💡 اقتراح: اطلب من الطلاب رسم شكل هندسي يعبر عن الطبيعة.");
+            }, 1000);
+        }
+
+        function toggleFullScreen() {
+            if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+            else document.exitFullscreen();
+        }
+    </script>
+</body>
+</html>
